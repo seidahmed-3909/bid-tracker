@@ -55,6 +55,25 @@ The app is a standard Next.js (App Router) server + PostgreSQL, so it works ever
 4. Deploy. Run `npx drizzle-kit push --force` once with `DATABASE_URL` pointing at the production DB, then `npx tsx src/db/seed.ts` to load starter data.
 5. Note: even without the cron, the app lazily runs the daily alert scan on the first request each day, so alerts are always correct when someone opens the app.
 
+### Exact connection-string formats for `DATABASE_URL`
+
+**Supabase — for the Vercel app use the shared pooler, transaction mode (port 6543):**
+```
+postgresql://postgres.<PROJECT-REF>:<PASSWORD>@aws-<N>-<REGION>.pooler.supabase.com:6543/postgres
+```
+- Username on the pooler MUST be `postgres.<PROJECT-REF>` (with the dot). Plain `postgres` fails with `Tenant or user not found`.
+- Copy the **full host** from Supabase Dashboard → **Connect** → **Transaction pooler** — the `aws-<N>` number is a pooler cluster index you cannot derive from your region.
+- Replace `[YOUR-DATABASE-PASSWORD]` and **percent-encode** special characters in the password: `@`→`%40`, `#`→`%23`, `?`→`%3F`, `/`→`%2F`, `%`→`%25`, `:`→`%3A`, space→`%20`.
+- Do **not** use the direct host `db.<ref>.supabase.co:5432` for the app — on free plans it is IPv6-only and Vercel is IPv4 (`ENOTFOUND`).
+- For one-off migrations/seed from your laptop, use the **session pooler** (same pooler host, port `5432`, same `postgres.<ref>` username) or the direct string.
+- Optional: append `?sslmode=require` (the app also sets SSL via `DATABASE_SSL=true`). The app uses `pg`/Drizzle with unnamed statements, which works fine in transaction mode — no code change needed.
+
+**Neon — use the pooled endpoint (hostname gets a `-pooler` suffix):**
+```
+postgresql://<role>:<password>@ep-xxxx-1234-pooler.<region>.aws.neon.tech/<dbname>?sslmode=require
+```
+Get it from Neon Console → **Connect** with the **Connection pooling** toggle ON (default). Use the unpooled string only for migrations (`DATABASE_URL_UNPOOLED` in the Neon–Vercel integration).
+
 ### Option B — Render / Railway / Fly.io / VPS (fallback, zero config changes)
 Any always-on Node host works exactly as-is, including a **private/local Postgres** (no SSL, no pool juggling):
 1. Create a Web Service (Node) + PostgreSQL on Render (they can share a private network).

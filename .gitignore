@@ -1,0 +1,9 @@
+node_modules/
+.next/
+out/
+.vercel/
+*.tsbuildinfo
+
+# Local settings and secrets. Copy .env.example to .env to recreate.
+.env
+.env*.local
